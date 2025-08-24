@@ -1,0 +1,27 @@
+# Grafana datasources configuration
+# Automatically configures Prometheus, Loki, and Tempo as datasources
+
+apiVersion: 1
+
+datasources:
+  # Prometheus - for metrics and alerting
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: true
+
+  # Loki - for log aggregation and searching  
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: true
+
+  # Tempo - for distributed tracing
+  - name: Tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    editable: true

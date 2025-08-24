@@ -1,0 +1,82 @@
+version: '3.8'
+
+services:
+  # Our FastAPI application
+  fastapi-app:
+    build: .
+    ports:
+      - "8000:8000"  # FastAPI app accessible at localhost:8000
+    environment:
+      - OTEL_SERVICE_NAME=fastapi-demo
+    depends_on:
+      - tempo
+    networks:
+      - monitoring
+    logging:
+      driver: "json-file"
+      options:
+        labels: "service=fastapi-app"
+
+  # Prometheus - collects metrics from our FastAPI app
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    ports:
+      - "9090:9090"  # Prometheus UI at localhost:9090
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+    networks:
+      - monitoring
+
+  # Grafana - visualization dashboards
+  grafana:
+    image: grafana/grafana:10.1.0
+    ports:
+      - "3000:3000"  # Grafana UI at localhost:3000
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin  # Login: admin/admin
+    volumes:
+      - ./grafana-provisioning:/etc/grafana/provisioning
+    networks:
+      - monitoring
+
+  # Tempo - distributed tracing backend
+  tempo:
+    image: grafana/tempo:2.2.2
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml
+    ports:
+      - "4317:4317"   # OTLP gRPC receiver
+      - "4318:4318"   # OTLP HTTP receiver
+      - "3200:3200"   # Tempo query endpoint
+    networks:
+      - monitoring
+
+  # Loki - log aggregation system
+  loki:
+    image: grafana/loki:2.9.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - monitoring
+
+  # Promtail - log collector (sends logs to Loki)
+  promtail:
+    image: grafana/promtail:2.9.0
+    volumes:
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    driver: bridge
